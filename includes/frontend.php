@@ -1,0 +1,122 @@
+<?php
+if (!defined('ABSPATH')) { exit; }
+
+// Render principal
+function gcr_add_optin_code($order_id) {
+	if (!$order_id) { return; }
+	$options = get_option('gcr_options');
+	$enabled = isset($options['enabled']) ? $options['enabled'] : '0';
+	$merchant_id = isset($options['merchant_id']) ? $options['merchant_id'] : '';
+	$debug_mode = isset($options['debug_mode']) ? $options['debug_mode'] : '0';
+	if ($enabled != '1' || empty($merchant_id)) {
+		if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: Integração desativada ou Merchant ID não configurado -->'; }
+		return;
+	}
+	$order = wc_get_order($order_id);
+	if (!$order) {
+		if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: Pedido não encontrado -->'; }
+		return;
+	}
+	$email = $order->get_billing_email();
+	$country = $order->get_billing_country();
+	$order_number = $order->get_order_number();
+	$delivery_date = gcr_calculate_delivery_date($order);
+	$opt_in_style = isset($options['opt_in_style']) ? $options['opt_in_style'] : 'CENTER_DIALOG';
+
+	// Gate por URL do gateway
+	$payment_method = $order->get_payment_method();
+	$payment_urls_conf = isset($options['payment_urls']) ? $options['payment_urls'] : '';
+	if (!empty($payment_method) && !empty($payment_urls_conf)) {
+		$allowed_map = array();
+		$lines = explode("\n", $payment_urls_conf);
+		foreach ($lines as $line) {
+			$line = trim($line);
+			if ($line === '' || strpos($line, '|') === false) { continue; }
+			list($gw, $urlpart) = explode('|', $line, 2);
+			$gw = trim($gw);
+			$urlpart = trim($urlpart);
+			if ($gw !== '' && $urlpart !== '') { $allowed_map[$gw] = $urlpart; }
+		}
+		if (isset($allowed_map[$payment_method])) {
+			$current_uri = isset($_SERVER['REQUEST_URI']) ? wp_unslash($_SERVER['REQUEST_URI']) : '';
+			$current_url = home_url($current_uri);
+			$expected_raw = $allowed_map[$payment_method];
+			$expected_list = array_map('trim', explode(',', $expected_raw));
+			$matched = false;
+			foreach ($expected_list as $expected) {
+				if ($expected !== '' && strpos($current_url, $expected) !== false) { $matched = true; break; }
+			}
+			if (!$matched) {
+				if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: URL atual não corresponde à configurada para o gateway ' . esc_html($payment_method) . ' -->'; }
+				return;
+			}
+		}
+	}
+
+	// Somente quando concluído
+	$only_completed = isset($options['only_completed']) ? $options['only_completed'] : '0';
+	if ($only_completed === '1' && !in_array($order->get_status(), array('completed'), true)) {
+		if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: pedido não está concluído (status: ' . esc_html($order->get_status()) . ') -->'; }
+		return;
+	}
+
+	?>
+	<script src="https://apis.google.com/js/platform.js?onload=renderOptIn" async defer></script>
+	<script>
+		window.renderOptIn = function() {
+			<?php if ($debug_mode == '1'): ?>
+			console.log('Google API carregada, iniciando surveyoptin...');
+			<?php endif; ?>
+			window.gapi.load('surveyoptin', function() {
+				try {
+					window.gapi.surveyoptin.render({
+						"merchant_id": <?php echo json_encode($merchant_id); ?>,
+						"order_id": "<?php echo esc_js($order_number); ?>",
+						"email": "<?php echo esc_js($email); ?>",
+						"delivery_country": "<?php echo esc_js($country); ?>",
+						"estimated_delivery_date": "<?php echo esc_js($delivery_date); ?>",
+						"opt_in_style": "OPT_IN_STYLE_<?php echo esc_js($opt_in_style); ?>"
+					});
+					<?php if ($debug_mode == '1'): ?>
+					console.log('Widget renderizado com sucesso!');
+					<?php endif; ?>
+				} catch(e) {
+					<?php if ($debug_mode == '1'): ?>
+					console.error('Erro ao renderizar widget:', e);
+					<?php endif; ?>
+				}
+			});
+		}
+	</script>
+	<?php
+}
+
+// Hooks de posicionamento
+add_action('woocommerce_thankyou', 'gcr_add_optin_thankyou', 10, 1);
+function gcr_add_optin_thankyou($order_id) {
+	$options = get_option('gcr_options');
+	$position = isset($options['position']) ? $options['position'] : 'thankyou';
+	if ($position == 'thankyou') { gcr_add_optin_code($order_id); }
+}
+
+add_action('wp_footer', 'gcr_add_optin_footer');
+function gcr_add_optin_footer() {
+	$options = get_option('gcr_options');
+	$position = isset($options['position']) ? $options['position'] : 'thankyou';
+	if ($position == 'footer') {
+		$order_id = gcr_get_request_order_id();
+		if ($order_id > 0) { gcr_add_optin_code($order_id); }
+	}
+}
+
+add_action('wp_head', 'gcr_add_optin_header');
+function gcr_add_optin_header() {
+	$options = get_option('gcr_options');
+	$position = isset($options['position']) ? $options['position'] : 'thankyou';
+	if ($position == 'header') {
+		$order_id = gcr_get_request_order_id();
+		if ($order_id > 0) { gcr_add_optin_code($order_id); }
+	}
+}
+?>
+

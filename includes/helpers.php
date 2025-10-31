@@ -1,0 +1,78 @@
+<?php
+if (!defined('ABSPATH')) { exit; }
+
+// Sanitização de opções
+function gcr_sanitize_options($input) {
+	$sanitized = array();
+	$sanitized['merchant_id'] = isset($input['merchant_id']) ? sanitize_text_field($input['merchant_id']) : '';
+	$sanitized['enabled'] = (isset($input['enabled']) && $input['enabled'] == '1') ? '1' : '0';
+	$sanitized['debug_mode'] = (isset($input['debug_mode']) && $input['debug_mode'] == '1') ? '1' : '0';
+	$days = isset($input['delivery_days']) ? absint($input['delivery_days']) : 7;
+	$sanitized['delivery_days'] = max(1, $days);
+	$allowed_styles = array('CENTER_DIALOG','BOTTOM_RIGHT_DIALOG','BOTTOM_LEFT_DIALOG','TOP_RIGHT_DIALOG','TOP_LEFT_DIALOG');
+	$style = isset($input['opt_in_style']) ? sanitize_text_field($input['opt_in_style']) : 'CENTER_DIALOG';
+	$sanitized['opt_in_style'] = in_array($style, $allowed_styles, true) ? $style : 'CENTER_DIALOG';
+	$sanitized['shipping_methods'] = isset($input['shipping_methods']) ? sanitize_textarea_field($input['shipping_methods']) : '';
+	$allowed_positions = array('thankyou','footer','header');
+	$position = isset($input['position']) ? sanitize_text_field($input['position']) : 'thankyou';
+	$sanitized['position'] = in_array($position, $allowed_positions, true) ? $position : 'thankyou';
+	$sanitized['payment_urls'] = isset($input['payment_urls']) ? sanitize_textarea_field($input['payment_urls']) : '';
+	$sanitized['only_completed'] = (isset($input['only_completed']) && $input['only_completed'] == '1') ? '1' : '0';
+	return $sanitized;
+}
+
+// Descobre o ID do pedido na requisição atual
+function gcr_get_request_order_id() {
+	global $wp;
+	if (isset($wp->query_vars['order-received'])) {
+		$maybe = absint($wp->query_vars['order-received']);
+		if ($maybe > 0) { return $maybe; }
+	}
+	if (isset($_GET['order_id'])) {
+		$maybe = absint(wp_unslash($_GET['order_id']));
+		if ($maybe > 0) { return $maybe; }
+	}
+	if (isset($_GET['key'])) {
+		$order_key = sanitize_text_field(wp_unslash($_GET['key']));
+		if ($order_key !== '') {
+			if (function_exists('wc_get_order_id_by_order_key')) {
+				$maybe = absint(wc_get_order_id_by_order_key($order_key));
+				if ($maybe > 0) { return $maybe; }
+			}
+			global $wpdb;
+			$post_id = $wpdb->get_var($wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_order_key' AND meta_value = %s LIMIT 1", $order_key));
+			if (!empty($post_id)) { return absint($post_id); }
+		}
+	}
+	return 0;
+}
+
+// Calcula a data de entrega baseada no método de envio
+function gcr_calculate_delivery_date($order) {
+	$options = get_option('gcr_options');
+	$default_days = isset($options['delivery_days']) ? intval($options['delivery_days']) : 7;
+	$shipping_methods_config = isset($options['shipping_methods']) ? $options['shipping_methods'] : '';
+	$shipping_days = array();
+	if (!empty($shipping_methods_config)) {
+		$lines = explode("\n", $shipping_methods_config);
+		foreach ($lines as $line) {
+			$line = trim($line);
+			if (!empty($line) && strpos($line, '|') !== false) {
+				list($method_name, $days) = explode('|', $line, 2);
+				$shipping_days[trim($method_name)] = intval(trim($days));
+			}
+		}
+	}
+	$shipping_method = $order->get_shipping_method();
+	$days = $default_days;
+	foreach ($shipping_days as $method_name => $method_days) {
+		if (stripos($shipping_method, $method_name) !== false) {
+			$days = $method_days;
+			break;
+		}
+	}
+	$order_date = $order->get_date_created();
+	return date('Y-m-d', strtotime($order_date->date('Y-m-d') . " +{$days} days"));
+}
+?>
+
