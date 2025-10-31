@@ -22,6 +22,7 @@ function gcr_add_optin_code($order_id) {
 	$order_number = $order->get_order_number();
 	$delivery_date = gcr_calculate_delivery_date($order);
 	$opt_in_style = isset($options['opt_in_style']) ? $options['opt_in_style'] : 'CENTER_DIALOG';
+	$language = isset($options['language']) ? $options['language'] : '';
 
 	// Gate por URL do gateway
 	$payment_method = $order->get_payment_method();
@@ -61,6 +62,12 @@ function gcr_add_optin_code($order_id) {
 	}
 
 	?>
+	<?php if ($language !== ''): ?>
+	<script>
+		window.___gcfg = window.___gcfg || {};
+		window.___gcfg.lang = '<?php echo esc_js($language); ?>';
+	</script>
+	<?php endif; ?>
 	<script src="https://apis.google.com/js/platform.js?onload=renderOptIn" async defer></script>
 	<script>
 		window.renderOptIn = function() {

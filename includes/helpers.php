@@ -16,6 +16,9 @@ function gcr_sanitize_options($input) {
 	$allowed_positions = array('thankyou','footer','header');
 	$position = isset($input['position']) ? sanitize_text_field($input['position']) : 'thankyou';
 	$sanitized['position'] = in_array($position, $allowed_positions, true) ? $position : 'thankyou';
+	$lang = isset($input['language']) ? sanitize_text_field($input['language']) : '';
+	$lang = preg_replace('/[^a-zA-Z\-_]/', '', $lang);
+	$sanitized['language'] = $lang;
 	$sanitized['payment_urls'] = isset($input['payment_urls']) ? sanitize_textarea_field($input['payment_urls']) : '';
 	$sanitized['only_completed'] = (isset($input['only_completed']) && $input['only_completed'] == '1') ? '1' : '0';
 	return $sanitized;
