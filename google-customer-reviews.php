@@ -54,5 +54,3 @@ add_filter('plugin_action_links_' . DW_GCR_BASENAME, function ($links) {
 	array_unshift($links, $settings_link);
 	return $links;
 });
-?>
-

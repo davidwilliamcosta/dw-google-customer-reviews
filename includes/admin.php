@@ -243,5 +243,3 @@ function gcr_options_page() {
 }
 
 // Link de configurações fica registrado no arquivo principal
-?>
-

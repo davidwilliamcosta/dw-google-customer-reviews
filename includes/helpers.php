@@ -74,5 +74,3 @@ function gcr_calculate_delivery_date($order) {
 	$order_date = $order->get_date_created();
 	return date('Y-m-d', strtotime($order_date->date('Y-m-d') . " +{$days} days"));
 }
-?>
-

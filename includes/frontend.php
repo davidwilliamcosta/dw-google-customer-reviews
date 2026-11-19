@@ -118,5 +118,3 @@ function gcr_add_optin_header() {
 		if ($order_id > 0) { gcr_add_optin_code($order_id); }
 	}
 }
-?>
-
