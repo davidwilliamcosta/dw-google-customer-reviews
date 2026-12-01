@@ -253,7 +253,7 @@ function gcr_render_log_tab() {
 	<?php if (isset($_GET['cleared'])): ?><div class="notice notice-success inline"><p>Registros apagados.</p></div><?php endif; ?>
 	<div class="gcr-card">
 		<h2>Registros de exibição</h2>
-		<p class="gcr-card-desc"><?php echo intval($total); ?> registro(s). Horários no fuso do site. "Exibido" significa que o código do Google foi entregue na página. A coluna "Popup do Google" é informada pelo navegador do cliente: Visível, Criado mas oculto, Não apareceu ou Sem resposta (ex.: página fechada antes de 10 s ou JavaScript bloqueado).</p>
+		<p class="gcr-card-desc"><?php echo intval($total); ?> registro(s). Horários no fuso do site. "Exibido" significa que o código do Google foi entregue na página. A coluna "Popup do Google" é informada pelo navegador do cliente: Visível, Criado mas oculto, Não apareceu ou Sem resposta (ex.: página fechada antes de 10 s ou JavaScript bloqueado). Quando o popup é fechado, o horário aparece; o Google não informa se o cliente respondeu Sim ou Não (veja isso no Merchant Center).</p>
 		<form method="get" action="<?php echo esc_url(admin_url('options-general.php')); ?>" class="gcr-inline-form">
 			<input type="hidden" name="page" value="google-customer-reviews">
 			<input type="hidden" name="tab" value="logs">
@@ -272,8 +272,9 @@ function gcr_render_log_tab() {
 				<tr><td colspan="9">Nenhum registro.</td></tr>
 			<?php else: foreach ($rows as $r):
 				$ts = strtotime($r->created_at . ' UTC');
-				$edit = get_edit_post_link((int) $r->order_id);
-				if (!$edit && function_exists('wc_get_order')) { $o = wc_get_order((int) $r->order_id); $edit = $o ? $o->get_edit_order_url() : ''; }
+				$o = function_exists('wc_get_order') ? wc_get_order((int) $r->order_id) : false;
+				$edit = $o ? $o->get_edit_order_url() : '';
+				$invite = $o ? gcr_invite_url($o) : '';
 				?>
 				<tr>
 					<td><?php echo esc_html(wp_date('d/m/Y H:i', $ts)); ?></td>
@@ -287,13 +288,14 @@ function gcr_render_log_tab() {
 					<td><?php echo esc_html($r->country); ?></td>
 					<td><?php echo esc_html($r->delivery_date); ?></td>
 					<td><?php echo intval($r->products); ?></td>
-					<td style="word-break:break-all"><a href="<?php echo esc_url($r->url); ?>" target="_blank" rel="noopener"><?php echo esc_html(wp_parse_url($r->url, PHP_URL_PATH)); ?></a></td>
+					<td style="word-break:break-all" title="<?php echo esc_attr($r->url); ?>"><?php echo esc_html(wp_parse_url($r->url, PHP_URL_PATH)); ?><?php if ($invite): ?><br><button type="button" class="button button-small" style="margin-top:4px" data-gcr-copy="<?php echo esc_attr($invite); ?>">Copiar convite</button><?php endif; ?></td>
 					<td>
 						<?php if ($r->status !== 'rendered'): ?>—
 						<?php elseif ($r->popup_status === 'shown'): ?><span class="gcr-badge is-ok">Visível</span>
 						<?php elseif ($r->popup_status === 'hidden'): ?><span class="gcr-badge is-warn">Criado, mas oculto</span>
 						<?php elseif ($r->popup_status === 'not_shown'): ?><span class="gcr-badge is-bad">Não apareceu</span>
 						<?php else: ?><span class="gcr-badge">Sem resposta</span><?php endif; ?>
+						<?php if (!empty($r->popup_closed_at)): ?><br><small>Fechado às <?php echo esc_html(wp_date('H:i:s', strtotime($r->popup_closed_at . ' UTC'))); ?> (Sim ou Não: o Google não informa)</small><?php endif; ?>
 						<?php if (!empty($r->popup_url)): ?><br><small style="word-break:break-all"><?php echo esc_html($r->popup_url); ?></small><?php endif; ?>
 					</td>
 				</tr>
@@ -308,6 +310,16 @@ function gcr_render_log_tab() {
 			</p>
 		<?php endif; ?>
 	</div>
+	<p class="description" style="margin:8px 0">A URL da página é registrada sem a chave do pedido, então não serve para reabrir o popup. Para convidar o cliente de novo, use "Copiar convite".</p>
+	<script>
+	document.addEventListener('click', function(e) {
+		var b = e.target.closest('[data-gcr-copy]');
+		if (!b) { return; }
+		var t = b.getAttribute('data-gcr-copy');
+		if (navigator.clipboard) { navigator.clipboard.writeText(t); } else { var i = document.createElement('input'); i.value = t; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); }
+		b.textContent = 'Copiado';
+	});
+	</script>
 	<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return confirm('Apagar todos os registros?');">
 		<input type="hidden" name="action" value="gcr_clear_log">
 		<?php wp_nonce_field('gcr_clear_log'); ?>

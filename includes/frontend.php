@@ -124,7 +124,7 @@ function gcr_add_optin_code($order_id, $force = false) {
 				return r.width >= 150 && r.height >= 60 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';
 			}
 			function inspect() {
-				var res = { status: 'not_shown', url: '' }, frames = document.getElementsByTagName('iframe');
+				var res = { status: 'not_shown', url: '', el: null }, frames = document.getElementsByTagName('iframe');
 				for (var i = 0; i < frames.length; i++) {
 					var f = frames[i], src = f.src || '';
 					var google = src.indexOf('https://www.google.com/shopping') === 0;
@@ -134,30 +134,38 @@ function gcr_add_optin_code($order_id, $force = false) {
 					<?php endif; ?>
 					if (google && !res.url) { res.url = src.split('?')[0]; }
 					if (!(google || created)) { continue; }
-					if (isVisible(f)) { res.status = 'shown'; break; }
+					if (isVisible(f)) { res.status = 'shown'; res.el = f; break; }
 					res.status = 'hidden';
 				}
 				return res;
 			}
-			function send(res) {
-				if (done) { return; }
-				done = true;
+			function post(status, url) {
 				var d = new FormData();
 				d.append('action', 'gcr_popup_report');
 				d.append('id', cfg.id);
 				d.append('token', cfg.token);
-				d.append('status', res.status);
-				d.append('popup_url', res.url);
+				d.append('status', status);
+				d.append('popup_url', url || '');
 				<?php if ($debug_mode == '1'): ?>
-				console.log('Google Customer Reviews: popup =', res.status, res.url);
+				console.log('Google Customer Reviews: popup =', status, url || '');
 				<?php endif; ?>
 				if (navigator.sendBeacon) { navigator.sendBeacon(cfg.url, d); }
 				else if (window.fetch) { fetch(cfg.url, { method: 'POST', body: d, keepalive: true }); }
 			}
+			var shownEl = null, closed = false;
 			var timer = setInterval(function() {
 				tries++;
 				var res = inspect();
-				if (res.status === 'shown' || tries >= 20) { clearInterval(timer); send(res); }
+				if (!done && (res.status === 'shown' || tries >= 20)) {
+					done = true;
+					post(res.status, res.url);
+					if (res.status === 'shown') { shownEl = res.el; }
+				}
+				if (done) {
+					// Popup fechado (o Google não informa se foi "Sim" ou "Não")
+					if (shownEl && !closed && (!document.contains(shownEl) || !isVisible(shownEl))) { closed = true; post('closed', ''); clearInterval(timer); }
+					else if (!shownEl || tries > 1200) { clearInterval(timer); }
+				}
 			}, 500);
 		})();
 	</script>

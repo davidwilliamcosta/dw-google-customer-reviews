@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WooFlow Google Customer Reviews
  * Description: Integração do programa Google Customer Reviews com WooCommerce, incluindo painel de configurações e opções de estilo/posicionamento.
- * Version: 0.2.1
+ * Version: 0.2.2
  * Author: David William da Costa
  * Author URI: https://github.com/agenciadw
  * Plugin URI: https://github.com/agenciadw/dw-google-customer-reviews
@@ -17,7 +17,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 // Constantes
-if (!defined('DW_GCR_VERSION')) { define('DW_GCR_VERSION', '0.2.1'); }
+if (!defined('DW_GCR_VERSION')) { define('DW_GCR_VERSION', '0.2.2'); }
 if (!defined('DW_GCR_TEXTDOMAIN')) { define('DW_GCR_TEXTDOMAIN', 'dw-google-customer-reviews'); }
 if (!defined('DW_GCR_PATH')) { define('DW_GCR_PATH', plugin_dir_path(__FILE__)); }
 if (!defined('DW_GCR_URL')) { define('DW_GCR_URL', plugin_dir_url(__FILE__)); }

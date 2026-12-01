@@ -4,7 +4,7 @@ Tags: woocommerce, google customer reviews, avaliacoes, merchant center
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.2.1
+Stable tag: 0.2.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ Requer o programa Avaliações de clientes ativo no Google Merchant Center e o s
 3. Use a aba Diagnóstico para conferir os dados de um pedido.
 
 == Changelog ==
+
+= 0.2.2 =
+* Registros: detecta quando o popup do Google é fechado e mostra o horário (o Google não informa se foi Sim ou Não).
+* Registros: a URL da página deixa de ser um link (não traz a chave do pedido) e ganha o botão "Copiar convite" por pedido.
 
 = 0.2.1 =
 * Corrige o convite em páginas de agradecimento customizadas (ex.: Elementor, Mercado Pago): o pedido é identificado por ?order_id= e ?key= válidos em qualquer página.

@@ -1,7 +1,7 @@
 <?php
 if (!defined('ABSPATH')) { exit; }
 
-define('GCR_LOG_DB_VERSION', '2');
+define('GCR_LOG_DB_VERSION', '3');
 
 function gcr_log_table() {
 	global $wpdb;
@@ -30,6 +30,7 @@ function gcr_log_install() {
 		url text NULL,
 		popup_status varchar(20) NOT NULL DEFAULT '',
 		popup_url varchar(255) NOT NULL DEFAULT '',
+		popup_closed_at datetime NULL,
 		PRIMARY KEY  (id),
 		KEY created_at (created_at),
 		KEY order_id (order_id),
@@ -98,8 +99,15 @@ function gcr_ajax_popup_report() {
 	$id = isset($_POST['id']) ? absint($_POST['id']) : 0;
 	$token = isset($_POST['token']) ? sanitize_text_field(wp_unslash($_POST['token'])) : '';
 	$status = isset($_POST['status']) ? sanitize_text_field(wp_unslash($_POST['status'])) : '';
-	if ($id <= 0 || !hash_equals(gcr_log_token($id), $token) || !in_array($status, array('shown', 'hidden', 'not_shown'), true)) {
+	if ($id <= 0 || !hash_equals(gcr_log_token($id), $token) || !in_array($status, array('shown', 'hidden', 'not_shown', 'closed'), true)) {
 		wp_send_json_error(null, 400);
+	}
+	global $wpdb;
+	$table = gcr_log_table();
+	if ($status === 'closed') {
+		// Popup fechado após ter sido exibido (uma única vez)
+		$wpdb->query($wpdb->prepare("UPDATE {$table} SET popup_closed_at = %s WHERE id = %d AND popup_status = 'shown' AND popup_closed_at IS NULL", current_time('mysql', true), $id));
+		wp_send_json_success();
 	}
 	// Só aceita o endereço do popup se for do Google e sem parâmetros (há tokens de sessão)
 	$url = '';
@@ -110,8 +118,6 @@ function gcr_ajax_popup_report() {
 			$url = 'https://www.google.com' . (isset($parts['path']) ? $parts['path'] : '');
 		}
 	}
-	global $wpdb;
-	$table = gcr_log_table();
 	// Atualiza uma única vez por visita
 	$wpdb->query($wpdb->prepare("UPDATE {$table} SET popup_status = %s, popup_url = %s WHERE id = %d AND popup_status = ''", $status, substr($url, 0, 255), $id));
 	wp_send_json_success();
