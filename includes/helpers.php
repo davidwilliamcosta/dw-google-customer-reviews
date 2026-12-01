@@ -30,11 +30,15 @@ function gcr_sanitize_options($input) {
 
 // Descobre o ID do pedido na requisição atual (somente na página de pedido recebido, com chave válida)
 function gcr_get_request_order_id() {
-	if (!function_exists('wc_get_order') || !function_exists('is_order_received_page') || !is_order_received_page()) { return 0; }
+	// Vale também para páginas de agradecimento customizadas (ex.: Elementor): a chave do pedido (?key=) é obrigatória e validada
+	if (!function_exists('wc_get_order')) { return 0; }
 	global $wp;
 	$order_id = 0;
 	if (isset($wp->query_vars['order-received'])) {
 		$order_id = absint($wp->query_vars['order-received']);
+	}
+	if ($order_id <= 0 && isset($_GET['order_id'])) {
+		$order_id = absint(wp_unslash($_GET['order_id']));
 	}
 	$order_key = isset($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : '';
 	if ($order_key === '') { return 0; }

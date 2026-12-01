@@ -12,6 +12,10 @@ function gcr_add_optin_code($order_id, $force = false) {
 		if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: Integração desativada ou Merchant ID não configurado -->'; }
 		return;
 	}
+	// Evita processar o mesmo pedido duas vezes na mesma página (hook do tema + reserva no rodapé)
+	static $processed = array();
+	if (isset($processed[$order_id])) { return; }
+	$processed[$order_id] = true;
 	$order = wc_get_order($order_id);
 	if (!$order) {
 		if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: Pedido não encontrado -->'; }
@@ -173,7 +177,8 @@ add_action('wp_footer', 'gcr_add_optin_footer');
 function gcr_add_optin_footer() {
 	$options = get_option('gcr_options');
 	$position = isset($options['position']) ? $options['position'] : 'thankyou';
-	if ($position == 'footer') {
+	// Na posição padrão, o rodapé serve de reserva quando o tema/página não dispara woocommerce_thankyou
+	if ($position == 'footer' || $position == 'thankyou') {
 		$order_id = gcr_get_request_order_id();
 		if ($order_id > 0) { gcr_add_optin_code($order_id); }
 	}

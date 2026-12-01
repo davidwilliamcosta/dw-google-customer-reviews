@@ -4,7 +4,7 @@ Tags: woocommerce, google customer reviews, avaliacoes, merchant center
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ Requer o programa Avaliações de clientes ativo no Google Merchant Center e o s
 3. Use a aba Diagnóstico para conferir os dados de um pedido.
 
 == Changelog ==
+
+= 0.2.1 =
+* Corrige o convite em páginas de agradecimento customizadas (ex.: Elementor, Mercado Pago): o pedido é identificado por ?order_id= e ?key= válidos em qualquer página.
+* Na posição padrão, o rodapé passa a servir de reserva quando o hook woocommerce_thankyou não é disparado.
+* Evita processar o mesmo pedido duas vezes na mesma página.
 
 = 0.2.0 =
 * Segurança: nas posições rodapé/cabeçalho o pedido só é lido na página de pedido recebido com a chave válida (antes ?order_id= expunha e-mail e país de qualquer pedido).
