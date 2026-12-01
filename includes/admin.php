@@ -24,6 +24,7 @@ function gcr_settings_init() {
 	add_settings_field('gcr_enabled','Ativar módulo','gcr_enabled_render','gcr_settings','gcr_section');
 	add_settings_field('gcr_delivery_days','Dias para entrega padrão','gcr_delivery_days_render','gcr_settings','gcr_section');
 	add_settings_field('gcr_opt_in_style','Estilo do opt-in','gcr_opt_in_style_render','gcr_settings','gcr_section');
+	add_settings_field('gcr_language','Idioma do popup','gcr_language_render','gcr_settings','gcr_section');
 	add_settings_field('gcr_shipping_methods','Dias por método de envio','gcr_shipping_methods_render','gcr_settings','gcr_section');
 	add_settings_field('gcr_debug_mode','Modo Debug','gcr_debug_mode_render','gcr_settings','gcr_section');
 	add_settings_field('gcr_position','Posição do código','gcr_position_render','gcr_settings','gcr_section');
@@ -70,6 +71,15 @@ function gcr_opt_in_style_render() {
 		<option value='TOP_LEFT_DIALOG' <?php selected($style, 'TOP_LEFT_DIALOG'); ?>>Diálogo Superior Esquerdo</option>
 	</select>
 	<p class="description">Posição do diálogo de opt-in na página</p>
+	<?php
+}
+
+function gcr_language_render() {
+	$options = get_option('gcr_options');
+	$lang = isset($options['language']) ? $options['language'] : '';
+	?>
+	<input type='text' name='gcr_options[language]' value='<?php echo esc_attr($lang); ?>' placeholder='pt-BR' maxlength='10'>
+	<p class="description">Informe o código de idioma aceito pelo Google Customer Reviews (ex.: <code>pt-BR</code>, <code>en-US</code>). Deixe em branco para usar o idioma automático do navegador.</p>
 	<?php
 }
 
@@ -146,7 +156,7 @@ function gcr_only_completed_render() {
 	$only = isset($options['only_completed']) ? $options['only_completed'] : '0';
 	?>
 	<input type='checkbox' name='gcr_options[only_completed]' value='1' <?php checked($only, '1'); ?>>
-	<label>Renderizar apenas quando o pedido estiver com status "concluído"</label>
+	<label>Renderizar apenas quando o pedido estiver "concluído" ou "processando"</label>
 	<p class="description">Útil quando gateways levam a páginas de obrigado antes da confirmação final.</p>
 	<?php
 }
@@ -194,10 +204,10 @@ function gcr_options_page() {
 		</ol>
 		<h3>Diagnóstico rápido:</h3>
 		<p>
-			<?php $diag_url = wp_nonce_url(admin_url('admin.php?page=google-customer-reviews&test=1'), 'gcr_diag', 'gcr_nonce'); ?>
+			<?php $diag_url = wp_nonce_url(admin_url('options-general.php?page=google-customer-reviews&test=1'), 'gcr_diag', 'gcr_nonce'); ?>
 			<a href="<?php echo esc_url($diag_url); ?>" class="button">Executar teste de diagnóstico</a>
 		</p>
-		<form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" style="margin-top:8px">
+		<form method="get" action="<?php echo esc_url(admin_url('options-general.php')); ?>" style="margin-top:8px">
 			<input type="hidden" name="page" value="google-customer-reviews">
 			<input type="hidden" name="test" value="1">
 			<?php wp_nonce_field('gcr_diag', 'gcr_nonce'); ?>
@@ -206,7 +216,7 @@ function gcr_options_page() {
 			<button class="button">Executar</button>
 		</form>
 		<?php
-		if (current_user_can('manage_options') && isset($_GET['test']) && $_GET['test'] == '1' && isset($_GET['gcr_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['gcr_nonce'])), 'gcr_diag')) {
+		if (current_user_can('manage_options') && function_exists('wc_get_order') && isset($_GET['test']) && $_GET['test'] == '1' && isset($_GET['gcr_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['gcr_nonce'])), 'gcr_diag')) {
 			echo '<div class="notice notice-info"><p><strong>Resultado do diagnóstico:</strong></p>';
 			echo '<ul>';
 			echo '<li>WooCommerce ativo: ' . (class_exists('WooCommerce') ? '✓ Sim' : '✗ Não') . '</li>';

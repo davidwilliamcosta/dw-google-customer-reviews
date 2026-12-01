@@ -3,7 +3,7 @@ if (!defined('ABSPATH')) { exit; }
 
 // Render principal
 function gcr_add_optin_code($order_id) {
-	if (!$order_id) { return; }
+	if (!$order_id || !function_exists('wc_get_order')) { return; }
 	$options = get_option('gcr_options');
 	$enabled = isset($options['enabled']) ? $options['enabled'] : '0';
 	$merchant_id = isset($options['merchant_id']) ? $options['merchant_id'] : '';
@@ -18,10 +18,12 @@ function gcr_add_optin_code($order_id) {
 		return;
 	}
 	$email = $order->get_billing_email();
-	$country = $order->get_billing_country();
+	$country = $order->get_shipping_country();
+	if (empty($country)) { $country = $order->get_billing_country(); }
 	$order_number = $order->get_order_number();
 	$delivery_date = gcr_calculate_delivery_date($order);
 	$opt_in_style = isset($options['opt_in_style']) ? $options['opt_in_style'] : 'CENTER_DIALOG';
+	$language = isset($options['language']) ? $options['language'] : '';
 
 	// Gate por URL do gateway
 	$payment_method = $order->get_payment_method();
@@ -55,13 +57,18 @@ function gcr_add_optin_code($order_id) {
 
 	// Somente quando concluído
 	$only_completed = isset($options['only_completed']) ? $options['only_completed'] : '0';
-	if ($only_completed === '1' && !in_array($order->get_status(), array('completed'), true)) {
-		if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: pedido não está concluído (status: ' . esc_html($order->get_status()) . ') -->'; }
+	if ($only_completed === '1' && !in_array($order->get_status(), apply_filters('gcr_allowed_statuses', array('completed', 'processing')), true)) {
+		if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: pedido com status não permitido (status: ' . esc_html($order->get_status()) . ') -->'; }
 		return;
 	}
 
 	?>
-	<script src="https://apis.google.com/js/platform.js?onload=renderOptIn" async defer></script>
+	<?php if ($language !== ''): ?>
+	<script>
+		window.___gcfg = window.___gcfg || {};
+		window.___gcfg.lang = '<?php echo esc_js($language); ?>';
+	</script>
+	<?php endif; ?>
 	<script>
 		window.renderOptIn = function() {
 			<?php if ($debug_mode == '1'): ?>
@@ -86,8 +93,10 @@ function gcr_add_optin_code($order_id) {
 					<?php endif; ?>
 				}
 			});
-		}
+		};
+		if (window.gapi) { window.renderOptIn(); }
 	</script>
+	<script src="https://apis.google.com/js/platform.js?onload=renderOptIn" async defer></script>
 	<?php
 }
 

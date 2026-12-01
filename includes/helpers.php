@@ -16,35 +16,31 @@ function gcr_sanitize_options($input) {
 	$allowed_positions = array('thankyou','footer','header');
 	$position = isset($input['position']) ? sanitize_text_field($input['position']) : 'thankyou';
 	$sanitized['position'] = in_array($position, $allowed_positions, true) ? $position : 'thankyou';
+	$lang = isset($input['language']) ? sanitize_text_field($input['language']) : '';
+	$lang = preg_replace('/[^a-zA-Z\-_]/', '', $lang);
+	$sanitized['language'] = $lang;
 	$sanitized['payment_urls'] = isset($input['payment_urls']) ? sanitize_textarea_field($input['payment_urls']) : '';
 	$sanitized['only_completed'] = (isset($input['only_completed']) && $input['only_completed'] == '1') ? '1' : '0';
 	return $sanitized;
 }
 
-// Descobre o ID do pedido na requisição atual
+// Descobre o ID do pedido na requisição atual (somente na página de pedido recebido, com chave válida)
 function gcr_get_request_order_id() {
+	if (!function_exists('wc_get_order') || !function_exists('is_order_received_page') || !is_order_received_page()) { return 0; }
 	global $wp;
+	$order_id = 0;
 	if (isset($wp->query_vars['order-received'])) {
-		$maybe = absint($wp->query_vars['order-received']);
-		if ($maybe > 0) { return $maybe; }
+		$order_id = absint($wp->query_vars['order-received']);
 	}
-	if (isset($_GET['order_id'])) {
-		$maybe = absint(wp_unslash($_GET['order_id']));
-		if ($maybe > 0) { return $maybe; }
+	$order_key = isset($_GET['key']) ? sanitize_text_field(wp_unslash($_GET['key'])) : '';
+	if ($order_key === '') { return 0; }
+	if ($order_id <= 0 && function_exists('wc_get_order_id_by_order_key')) {
+		$order_id = absint(wc_get_order_id_by_order_key($order_key));
 	}
-	if (isset($_GET['key'])) {
-		$order_key = sanitize_text_field(wp_unslash($_GET['key']));
-		if ($order_key !== '') {
-			if (function_exists('wc_get_order_id_by_order_key')) {
-				$maybe = absint(wc_get_order_id_by_order_key($order_key));
-				if ($maybe > 0) { return $maybe; }
-			}
-			global $wpdb;
-			$post_id = $wpdb->get_var($wpdb->prepare("SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_order_key' AND meta_value = %s LIMIT 1", $order_key));
-			if (!empty($post_id)) { return absint($post_id); }
-		}
-	}
-	return 0;
+	if ($order_id <= 0) { return 0; }
+	$order = wc_get_order($order_id);
+	if (!$order || !$order->key_is_valid($order_key)) { return 0; }
+	return $order_id;
 }
 
 // Calcula a data de entrega baseada no método de envio
@@ -71,6 +67,9 @@ function gcr_calculate_delivery_date($order) {
 			break;
 		}
 	}
+	// Base: data do pedido, mas nunca no passado (o Google exige data futura)
 	$order_date = $order->get_date_created();
-	return date('Y-m-d', strtotime($order_date->date('Y-m-d') . " +{$days} days"));
+	$base_ts = $order_date ? $order_date->getTimestamp() : current_time('timestamp', true);
+	$base_ts = max($base_ts, current_time('timestamp', true));
+	return wp_date('Y-m-d', $base_ts + ((int) $days * DAY_IN_SECONDS));
 }
