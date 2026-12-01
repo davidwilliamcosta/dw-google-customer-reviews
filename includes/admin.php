@@ -44,6 +44,17 @@ function gcr_settings_init() {
 	add_settings_field('gcr_only_completed','Exibir apenas pedidos concluídos','gcr_only_completed_render','gcr_settings','gcr_section_display');
 }
 
+// Remove avisos de outros plugins/WordPress somente na página do plugin
+add_action('in_admin_header', 'gcr_hide_foreign_notices', 1000);
+function gcr_hide_foreign_notices() {
+	$screen = function_exists('get_current_screen') ? get_current_screen() : null;
+	if (!$screen || $screen->id !== 'settings_page_google-customer-reviews') { return; }
+	remove_all_actions('admin_notices');
+	remove_all_actions('all_admin_notices');
+	remove_all_actions('user_admin_notices');
+	remove_all_actions('network_admin_notices');
+}
+
 // CSS do painel (somente na página do plugin)
 add_action('admin_enqueue_scripts', 'gcr_admin_assets');
 function gcr_admin_assets($hook) {

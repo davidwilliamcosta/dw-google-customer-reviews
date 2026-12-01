@@ -52,3 +52,13 @@
 .gcr-badge.is-ok { background:#dcfce7; color:#166534; }
 .gcr-badge.is-bad { background:#fee2e2; color:#991b1b; }
 .gcr-badge.is-warn { background:#ffedd5; color:#9a3412; }
+
+/* Esconde avisos de terceiros que não passam por admin_notices (ex.: impressos direto na página) */
+#wpbody-content > .notice:not(.inline):not(.settings-error),
+#wpbody-content > .updated:not(.settings-error),
+#wpbody-content > .error:not(.settings-error),
+#wpbody-content > .fs-notice,
+.gcr-wrap > .notice:not(.inline):not(.settings-error),
+.gcr-wrap > .updated:not(.settings-error),
+.gcr-wrap > .error:not(.settings-error),
+.gcr-wrap > .fs-notice { display:none !important; }
