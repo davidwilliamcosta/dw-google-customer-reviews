@@ -1,7 +1,7 @@
 <?php
 if (!defined('ABSPATH')) { exit; }
 
-define('GCR_LOG_DB_VERSION', '1');
+define('GCR_LOG_DB_VERSION', '2');
 
 function gcr_log_table() {
 	global $wpdb;
@@ -28,6 +28,8 @@ function gcr_log_install() {
 		products smallint(5) unsigned NOT NULL DEFAULT 0,
 		position varchar(20) NOT NULL DEFAULT '',
 		url text NULL,
+		popup_status varchar(20) NOT NULL DEFAULT '',
+		popup_url varchar(255) NOT NULL DEFAULT '',
 		PRIMARY KEY  (id),
 		KEY created_at (created_at),
 		KEY order_id (order_id),
@@ -59,7 +61,7 @@ function gcr_log_current_url() {
  * $status: 'rendered' (código entregue na página) ou 'skipped' (não exibido, com o motivo em $reason).
  */
 function gcr_log_event($order, $status, $reason = '', $extra = array()) {
-	if (!gcr_log_enabled() || !$order) { return; }
+	if (!gcr_log_enabled() || !$order) { return 0; }
 	global $wpdb;
 	$options = get_option('gcr_options');
 	$name = trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name());
@@ -79,7 +81,40 @@ function gcr_log_event($order, $status, $reason = '', $extra = array()) {
 		'position'      => isset($options['position']) ? $options['position'] : 'thankyou',
 		'url'           => gcr_log_current_url(),
 	));
+	$log_id = (int) $wpdb->insert_id;
 	gcr_log_maybe_purge();
+	return $log_id;
+}
+
+// Token que autoriza o navegador a atualizar o registro da própria visita
+function gcr_log_token($log_id) {
+	return wp_hash('gcr_popup|' . (int) $log_id);
+}
+
+// Recebe do navegador o resultado do popup (visitante não logado)
+add_action('wp_ajax_nopriv_gcr_popup_report', 'gcr_ajax_popup_report');
+add_action('wp_ajax_gcr_popup_report', 'gcr_ajax_popup_report');
+function gcr_ajax_popup_report() {
+	$id = isset($_POST['id']) ? absint($_POST['id']) : 0;
+	$token = isset($_POST['token']) ? sanitize_text_field(wp_unslash($_POST['token'])) : '';
+	$status = isset($_POST['status']) ? sanitize_text_field(wp_unslash($_POST['status'])) : '';
+	if ($id <= 0 || !hash_equals(gcr_log_token($id), $token) || !in_array($status, array('shown', 'hidden', 'not_shown'), true)) {
+		wp_send_json_error(null, 400);
+	}
+	// Só aceita o endereço do popup se for do Google e sem parâmetros (há tokens de sessão)
+	$url = '';
+	if (!empty($_POST['popup_url'])) {
+		$candidate = esc_url_raw(wp_unslash($_POST['popup_url']));
+		$parts = wp_parse_url($candidate);
+		if (!empty($parts['host']) && $parts['host'] === 'www.google.com') {
+			$url = 'https://www.google.com' . (isset($parts['path']) ? $parts['path'] : '');
+		}
+	}
+	global $wpdb;
+	$table = gcr_log_table();
+	// Atualiza uma única vez por visita
+	$wpdb->query($wpdb->prepare("UPDATE {$table} SET popup_status = %s, popup_url = %s WHERE id = %d AND popup_status = ''", $status, substr($url, 0, 255), $id));
+	wp_send_json_success();
 }
 
 // Remove registros antigos (no máximo uma vez por dia)

@@ -69,7 +69,7 @@ function gcr_add_optin_code($order_id) {
 		foreach (gcr_get_order_gtins($order) as $gtin) { $products[] = array('gtin' => (string) $gtin); }
 	}
 
-	gcr_log_event($order, 'rendered', '', array('delivery_date' => $delivery_date, 'products' => count($products)));
+	$log_id = gcr_log_event($order, 'rendered', '', array('delivery_date' => $delivery_date, 'products' => count($products)));
 
 	?>
 	<?php if ($language !== ''): ?>
@@ -108,6 +108,47 @@ function gcr_add_optin_code($order_id) {
 		if (window.gapi) { window.renderOptIn(); }
 	</script>
 	<script src="https://apis.google.com/js/platform.js?onload=renderOptIn" async defer></script>
+	<?php if (!empty($log_id)): ?>
+	<script>
+		// Verifica se o popup do Google apareceu e informa o servidor (registro de exibições)
+		(function() {
+			var cfg = { url: <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>, id: <?php echo (int) $log_id; ?>, token: <?php echo wp_json_encode(gcr_log_token($log_id)); ?> };
+			var done = false, tries = 0;
+			function inspect() {
+				var res = { status: 'not_shown', url: '' }, frames = document.getElementsByTagName('iframe');
+				for (var i = 0; i < frames.length; i++) {
+					var src = frames[i].src || '';
+					if (src.indexOf('https://www.google.com/shopping') !== 0) { continue; }
+					res.url = src.split('?')[0];
+					var r = frames[i].getBoundingClientRect(), cs = window.getComputedStyle(frames[i]);
+					if (r.width >= 150 && r.height >= 100 && cs.visibility !== 'hidden' && cs.display !== 'none') { res.status = 'shown'; break; }
+					res.status = 'hidden';
+				}
+				return res;
+			}
+			function send(res) {
+				if (done) { return; }
+				done = true;
+				var d = new FormData();
+				d.append('action', 'gcr_popup_report');
+				d.append('id', cfg.id);
+				d.append('token', cfg.token);
+				d.append('status', res.status);
+				d.append('popup_url', res.url);
+				<?php if ($debug_mode == '1'): ?>
+				console.log('Google Customer Reviews: popup =', res.status, res.url);
+				<?php endif; ?>
+				if (navigator.sendBeacon) { navigator.sendBeacon(cfg.url, d); }
+				else if (window.fetch) { fetch(cfg.url, { method: 'POST', body: d, keepalive: true }); }
+			}
+			var timer = setInterval(function() {
+				tries++;
+				var res = inspect();
+				if (res.status === 'shown' || tries >= 20) { clearInterval(timer); send(res); }
+			}, 500);
+		})();
+	</script>
+	<?php endif; ?>
 	<?php
 }
 

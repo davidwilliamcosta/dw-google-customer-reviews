@@ -242,7 +242,7 @@ function gcr_render_log_tab() {
 	<?php if (isset($_GET['cleared'])): ?><div class="notice notice-success inline"><p>Registros apagados.</p></div><?php endif; ?>
 	<div class="gcr-card">
 		<h2>Registros de exibição</h2>
-		<p class="gcr-card-desc"><?php echo intval($total); ?> registro(s). Horários no fuso do site. "Exibido" significa que o código do Google foi entregue na página; não garante que o popup apareceu.</p>
+		<p class="gcr-card-desc"><?php echo intval($total); ?> registro(s). Horários no fuso do site. "Exibido" significa que o código do Google foi entregue na página. A coluna "Popup do Google" é informada pelo navegador do cliente: Visível, Criado mas oculto, Não apareceu ou Sem resposta (ex.: página fechada antes de 10 s ou JavaScript bloqueado).</p>
 		<form method="get" action="<?php echo esc_url(admin_url('options-general.php')); ?>" class="gcr-inline-form">
 			<input type="hidden" name="page" value="google-customer-reviews">
 			<input type="hidden" name="tab" value="logs">
@@ -255,10 +255,10 @@ function gcr_render_log_tab() {
 			<button class="button">Filtrar</button>
 		</form>
 		<table class="widefat striped gcr-log-table" style="margin-top:14px">
-			<thead><tr><th>Data</th><th>Status</th><th>Pedido</th><th>Cliente</th><th>País</th><th>Entrega</th><th>Prod.</th><th>URL</th></tr></thead>
+			<thead><tr><th>Data</th><th>Status</th><th>Pedido</th><th>Cliente</th><th>País</th><th>Entrega</th><th>Prod.</th><th>URL da página</th><th>Popup do Google</th></tr></thead>
 			<tbody>
 			<?php if (empty($rows)): ?>
-				<tr><td colspan="8">Nenhum registro.</td></tr>
+				<tr><td colspan="9">Nenhum registro.</td></tr>
 			<?php else: foreach ($rows as $r):
 				$ts = strtotime($r->created_at . ' UTC');
 				$edit = get_edit_post_link((int) $r->order_id);
@@ -277,6 +277,14 @@ function gcr_render_log_tab() {
 					<td><?php echo esc_html($r->delivery_date); ?></td>
 					<td><?php echo intval($r->products); ?></td>
 					<td style="word-break:break-all"><a href="<?php echo esc_url($r->url); ?>" target="_blank" rel="noopener"><?php echo esc_html(wp_parse_url($r->url, PHP_URL_PATH)); ?></a></td>
+					<td>
+						<?php if ($r->status !== 'rendered'): ?>—
+						<?php elseif ($r->popup_status === 'shown'): ?><span class="gcr-badge is-ok">Visível</span>
+						<?php elseif ($r->popup_status === 'hidden'): ?><span class="gcr-badge is-warn">Criado, mas oculto</span>
+						<?php elseif ($r->popup_status === 'not_shown'): ?><span class="gcr-badge is-bad">Não apareceu</span>
+						<?php else: ?><span class="gcr-badge">Sem resposta</span><?php endif; ?>
+						<?php if (!empty($r->popup_url)): ?><br><small style="word-break:break-all"><?php echo esc_html($r->popup_url); ?></small><?php endif; ?>
+					</td>
 				</tr>
 			<?php endforeach; endif; ?>
 			</tbody>
