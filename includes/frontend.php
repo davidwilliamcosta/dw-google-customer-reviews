@@ -2,7 +2,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 // Render principal
-function gcr_add_optin_code($order_id) {
+function gcr_add_optin_code($order_id, $force = false) {
 	if (!$order_id || !function_exists('wc_get_order')) { return; }
 	$options = get_option('gcr_options');
 	$enabled = isset($options['enabled']) ? $options['enabled'] : '0';
@@ -28,7 +28,7 @@ function gcr_add_optin_code($order_id) {
 	// Gate por URL do gateway
 	$payment_method = $order->get_payment_method();
 	$payment_urls_conf = isset($options['payment_urls']) ? $options['payment_urls'] : '';
-	if (!empty($payment_method) && !empty($payment_urls_conf)) {
+	if (!$force && !empty($payment_method) && !empty($payment_urls_conf)) {
 		$allowed_map = array();
 		$lines = explode("\n", $payment_urls_conf);
 		foreach ($lines as $line) {
@@ -58,7 +58,7 @@ function gcr_add_optin_code($order_id) {
 
 	// Somente quando concluído
 	$only_completed = isset($options['only_completed']) ? $options['only_completed'] : '0';
-	if ($only_completed === '1' && !in_array($order->get_status(), apply_filters('gcr_allowed_statuses', array('completed', 'processing')), true)) {
+	if (!$force && $only_completed === '1' && !in_array($order->get_status(), apply_filters('gcr_allowed_statuses', array('completed', 'processing')), true)) {
 		gcr_log_event($order, 'skipped', 'Status do pedido não permitido: ' . $order->get_status(), array('delivery_date' => $delivery_date));
 		if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: pedido com status não permitido (status: ' . esc_html($order->get_status()) . ') -->'; }
 		return;
@@ -69,7 +69,7 @@ function gcr_add_optin_code($order_id) {
 		foreach (gcr_get_order_gtins($order) as $gtin) { $products[] = array('gtin' => (string) $gtin); }
 	}
 
-	$log_id = gcr_log_event($order, 'rendered', '', array('delivery_date' => $delivery_date, 'products' => count($products)));
+	$log_id = gcr_log_event($order, 'rendered', '', array('delivery_date' => $delivery_date, 'products' => count($products), 'position' => $force ? 'invite' : ''));
 
 	?>
 	<?php if ($language !== ''): ?>
@@ -114,14 +114,23 @@ function gcr_add_optin_code($order_id) {
 		(function() {
 			var cfg = { url: <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>, id: <?php echo (int) $log_id; ?>, token: <?php echo wp_json_encode(gcr_log_token($log_id)); ?> };
 			var done = false, tries = 0;
+			var base = Array.prototype.slice.call(document.getElementsByTagName('iframe'));
+			function isVisible(el) {
+				var r = el.getBoundingClientRect(), cs = window.getComputedStyle(el);
+				return r.width >= 150 && r.height >= 60 && cs.visibility !== 'hidden' && cs.display !== 'none' && cs.opacity !== '0';
+			}
 			function inspect() {
 				var res = { status: 'not_shown', url: '' }, frames = document.getElementsByTagName('iframe');
 				for (var i = 0; i < frames.length; i++) {
-					var src = frames[i].src || '';
-					if (src.indexOf('https://www.google.com/shopping') !== 0) { continue; }
-					res.url = src.split('?')[0];
-					var r = frames[i].getBoundingClientRect(), cs = window.getComputedStyle(frames[i]);
-					if (r.width >= 150 && r.height >= 100 && cs.visibility !== 'hidden' && cs.display !== 'none') { res.status = 'shown'; break; }
+					var f = frames[i], src = f.src || '';
+					var google = src.indexOf('https://www.google.com/shopping') === 0;
+					var created = base.indexOf(f) === -1;
+					<?php if ($debug_mode == '1'): ?>
+					if (tries === 0 || tries === 19) { console.log('Google Customer Reviews: iframe', src.split('?')[0] || '(sem src)', f.getBoundingClientRect().width + 'x' + f.getBoundingClientRect().height, created ? 'novo' : 'existente'); }
+					<?php endif; ?>
+					if (google && !res.url) { res.url = src.split('?')[0]; }
+					if (!(google || created)) { continue; }
+					if (isVisible(f)) { res.status = 'shown'; break; }
 					res.status = 'hidden';
 				}
 				return res;

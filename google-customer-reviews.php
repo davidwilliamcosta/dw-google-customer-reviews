@@ -54,6 +54,7 @@ require_once DW_GCR_PATH . 'includes/helpers.php';
 require_once DW_GCR_PATH . 'includes/log.php';
 require_once DW_GCR_PATH . 'includes/admin.php';
 require_once DW_GCR_PATH . 'includes/frontend.php';
+require_once DW_GCR_PATH . 'includes/invite.php';
 
 // Link de configurações na lista de plugins
 add_filter('plugin_action_links_' . DW_GCR_BASENAME, function ($links) {

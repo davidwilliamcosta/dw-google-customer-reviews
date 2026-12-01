@@ -78,7 +78,7 @@ function gcr_log_event($order, $status, $reason = '', $extra = array()) {
 		'country'       => substr((string) $country, 0, 10),
 		'delivery_date' => isset($extra['delivery_date']) ? substr($extra['delivery_date'], 0, 10) : '',
 		'products'      => isset($extra['products']) ? (int) $extra['products'] : 0,
-		'position'      => isset($options['position']) ? $options['position'] : 'thankyou',
+		'position'      => !empty($extra['position']) ? $extra['position'] : (isset($options['position']) ? $options['position'] : 'thankyou'),
 		'url'           => gcr_log_current_url(),
 	));
 	$log_id = (int) $wpdb->insert_id;
