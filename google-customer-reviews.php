@@ -35,7 +35,13 @@ function dw_gcr_on_activate() {
 }
 register_activation_hook(__FILE__, 'dw_gcr_on_activate');
 
-function dw_gcr_on_uninstall() { delete_option('gcr_options'); }
+function dw_gcr_on_uninstall() {
+	global $wpdb;
+	delete_option('gcr_options');
+	delete_option('gcr_log_db_version');
+	delete_transient('gcr_log_purged');
+	$wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}gcr_log");
+}
 register_uninstall_hook(__FILE__, 'dw_gcr_on_uninstall');
 
 // i18n
@@ -45,6 +51,7 @@ add_action('plugins_loaded', function () {
 
 // Includes
 require_once DW_GCR_PATH . 'includes/helpers.php';
+require_once DW_GCR_PATH . 'includes/log.php';
 require_once DW_GCR_PATH . 'includes/admin.php';
 require_once DW_GCR_PATH . 'includes/frontend.php';
 

@@ -37,6 +37,10 @@ function gcr_settings_init() {
 	add_settings_field('gcr_opt_in_style','Estilo do opt-in','gcr_opt_in_style_render','gcr_settings','gcr_section_display');
 	add_settings_field('gcr_position','Posição do código','gcr_position_render','gcr_settings','gcr_section_display');
 	add_settings_field('gcr_payment_urls','URLs por meio de pagamento','gcr_payment_urls_render','gcr_settings','gcr_section_display');
+	add_settings_section('gcr_section_log','','__return_false','gcr_settings');
+	add_settings_field('gcr_log_enabled','Registrar exibições','gcr_log_enabled_render','gcr_settings','gcr_section_log');
+	add_settings_field('gcr_log_days','Guardar por (dias)','gcr_log_days_render','gcr_settings','gcr_section_log');
+
 	add_settings_field('gcr_only_completed','Exibir apenas pedidos concluídos','gcr_only_completed_render','gcr_settings','gcr_section_display');
 }
 
@@ -195,6 +199,104 @@ function gcr_gtin_meta_key_render() {
 	<?php
 }
 
+function gcr_log_enabled_render() {
+	?>
+	<input type='checkbox' name='gcr_options[log_enabled]' value='1' <?php checked(gcr_log_enabled()); ?>>
+	<label>Registrar cada exibição do convite (pedido, cliente, URL)</label>
+	<p class="description">Mostra na aba Registros se o código foi gerado na página. Não indica se o popup apareceu para o cliente, pois isso depende do Google e do navegador.</p>
+	<?php
+}
+
+function gcr_log_days_render() {
+	$options = get_option('gcr_options');
+	$days = isset($options['log_days']) ? (int) $options['log_days'] : 90;
+	?>
+	<input type='number' name='gcr_options[log_days]' value='<?php echo esc_attr($days); ?>' min='0' max='3650'>
+	<p class="description">Registros mais antigos são apagados automaticamente. Use 0 para nunca apagar.</p>
+	<?php
+}
+
+// Aba Registros
+function gcr_render_log_tab() {
+	global $wpdb;
+	$table = gcr_log_table();
+	$per_page = 20;
+	$paged = isset($_GET['paged']) ? max(1, absint($_GET['paged'])) : 1;
+	$status = (isset($_GET['status']) && in_array($_GET['status'], array('rendered', 'skipped'), true)) ? $_GET['status'] : '';
+	$search = isset($_GET['s']) ? sanitize_text_field(wp_unslash($_GET['s'])) : '';
+	$where = '1=1';
+	$args = array();
+	if ($status !== '') { $where .= ' AND status = %s'; $args[] = $status; }
+	if ($search !== '') {
+		$like = '%' . $wpdb->esc_like($search) . '%';
+		$where .= ' AND (order_number LIKE %s OR email LIKE %s OR customer_name LIKE %s OR url LIKE %s)';
+		array_push($args, $like, $like, $like, $like);
+	}
+	$count_sql = "SELECT COUNT(*) FROM {$table} WHERE {$where}";
+	$total = (int) (empty($args) ? $wpdb->get_var($count_sql) : $wpdb->get_var($wpdb->prepare($count_sql, $args)));
+	$rows_sql = "SELECT * FROM {$table} WHERE {$where} ORDER BY id DESC LIMIT %d OFFSET %d";
+	$rows = $wpdb->get_results($wpdb->prepare($rows_sql, array_merge($args, array($per_page, ($paged - 1) * $per_page))));
+	$pages = max(1, (int) ceil($total / $per_page));
+	$base = admin_url('options-general.php?page=google-customer-reviews&tab=logs');
+	?>
+	<?php if (isset($_GET['cleared'])): ?><div class="notice notice-success inline"><p>Registros apagados.</p></div><?php endif; ?>
+	<div class="gcr-card">
+		<h2>Registros de exibição</h2>
+		<p class="gcr-card-desc"><?php echo intval($total); ?> registro(s). Horários no fuso do site. "Exibido" significa que o código do Google foi entregue na página; não garante que o popup apareceu.</p>
+		<form method="get" action="<?php echo esc_url(admin_url('options-general.php')); ?>" class="gcr-inline-form">
+			<input type="hidden" name="page" value="google-customer-reviews">
+			<input type="hidden" name="tab" value="logs">
+			<select name="status">
+				<option value="">Todos os status</option>
+				<option value="rendered" <?php selected($status, 'rendered'); ?>>Exibido</option>
+				<option value="skipped" <?php selected($status, 'skipped'); ?>>Ignorado</option>
+			</select>
+			<input type="search" name="s" value="<?php echo esc_attr($search); ?>" placeholder="Pedido, e-mail, nome ou URL">
+			<button class="button">Filtrar</button>
+		</form>
+		<table class="widefat striped gcr-log-table" style="margin-top:14px">
+			<thead><tr><th>Data</th><th>Status</th><th>Pedido</th><th>Cliente</th><th>País</th><th>Entrega</th><th>Prod.</th><th>URL</th></tr></thead>
+			<tbody>
+			<?php if (empty($rows)): ?>
+				<tr><td colspan="8">Nenhum registro.</td></tr>
+			<?php else: foreach ($rows as $r):
+				$ts = strtotime($r->created_at . ' UTC');
+				$edit = get_edit_post_link((int) $r->order_id);
+				if (!$edit && function_exists('wc_get_order')) { $o = wc_get_order((int) $r->order_id); $edit = $o ? $o->get_edit_order_url() : ''; }
+				?>
+				<tr>
+					<td><?php echo esc_html(wp_date('d/m/Y H:i', $ts)); ?></td>
+					<td>
+						<?php if ($r->status === 'rendered'): ?><span class="gcr-badge is-ok">Exibido</span>
+						<?php else: ?><span class="gcr-badge is-bad">Ignorado</span><?php if ($r->reason !== ''): ?><br><small><?php echo esc_html($r->reason); ?></small><?php endif; ?>
+						<?php endif; ?>
+					</td>
+					<td><?php echo $edit ? '<a href="' . esc_url($edit) . '">#' . esc_html($r->order_number) . '</a>' : '#' . esc_html($r->order_number); ?></td>
+					<td><?php echo esc_html($r->customer_name); ?><br><small><?php echo esc_html($r->email); ?></small></td>
+					<td><?php echo esc_html($r->country); ?></td>
+					<td><?php echo esc_html($r->delivery_date); ?></td>
+					<td><?php echo intval($r->products); ?></td>
+					<td style="word-break:break-all"><a href="<?php echo esc_url($r->url); ?>" target="_blank" rel="noopener"><?php echo esc_html(wp_parse_url($r->url, PHP_URL_PATH)); ?></a></td>
+				</tr>
+			<?php endforeach; endif; ?>
+			</tbody>
+		</table>
+		<?php if ($pages > 1): ?>
+			<p style="margin-top:12px">
+				<?php if ($paged > 1): ?><a class="button" href="<?php echo esc_url(add_query_arg(array('paged' => $paged - 1, 'status' => $status, 's' => $search), $base)); ?>">&laquo; Anterior</a><?php endif; ?>
+				<span style="margin:0 8px">Página <?php echo intval($paged); ?> de <?php echo intval($pages); ?></span>
+				<?php if ($paged < $pages): ?><a class="button" href="<?php echo esc_url(add_query_arg(array('paged' => $paged + 1, 'status' => $status, 's' => $search), $base)); ?>">Próxima &raquo;</a><?php endif; ?>
+			</p>
+		<?php endif; ?>
+	</div>
+	<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return confirm('Apagar todos os registros?');">
+		<input type="hidden" name="action" value="gcr_clear_log">
+		<?php wp_nonce_field('gcr_clear_log'); ?>
+		<button class="button">Apagar todos os registros</button>
+	</form>
+	<?php
+}
+
 function gcr_settings_section_callback() {
 	echo '<p>Configure as opções do Google Customer Reviews para sua loja WooCommerce.</p>';
 	echo '<p>Para obter seu Merchant ID, acesse o <a href="https://merchants.google.com/" target="_blank">Google Merchant Center</a>.</p>';
@@ -213,7 +315,8 @@ function gcr_render_card($section_id, $title, $desc = '') {
 // Página de opções
 function gcr_options_page() {
 	if (!current_user_can('manage_options')) { return; }
-	$tab = (isset($_GET['tab']) && $_GET['tab'] === 'diagnostic') ? 'diagnostic' : 'settings';
+	$tab = 'settings';
+	if (isset($_GET['tab']) && in_array($_GET['tab'], array('diagnostic', 'logs'), true)) { $tab = $_GET['tab']; }
 	$base = admin_url('options-general.php?page=google-customer-reviews');
 	$options = get_option('gcr_options');
 	$merchant_id = isset($options['merchant_id']) ? $options['merchant_id'] : '';
@@ -234,6 +337,7 @@ function gcr_options_page() {
 		<nav class="gcr-mainnav">
 			<a class="gcr-navitem <?php echo $tab === 'settings' ? 'is-active' : ''; ?>" href="<?php echo esc_url($base); ?>">Configurações</a>
 			<a class="gcr-navitem <?php echo $tab === 'diagnostic' ? 'is-active' : ''; ?>" href="<?php echo esc_url($base . '&tab=diagnostic'); ?>">Diagnóstico</a>
+			<a class="gcr-navitem <?php echo $tab === 'logs' ? 'is-active' : ''; ?>" href="<?php echo esc_url($base . '&tab=logs'); ?>">Registros</a>
 		</nav>
 
 		<?php if ($tab === 'settings'): ?>
@@ -257,10 +361,13 @@ function gcr_options_page() {
 				gcr_render_card('gcr_section_general', 'Geral', 'Para obter seu Merchant ID, acesse o <a href="https://merchants.google.com/" target="_blank" rel="noopener">Google Merchant Center</a>.');
 				gcr_render_card('gcr_section_delivery', 'Entrega', 'Usada para calcular a data estimada de entrega enviada ao Google.');
 				gcr_render_card('gcr_section_products', 'Avaliação de produtos', 'Além da loja, o cliente também pode avaliar os produtos comprados.');
+				gcr_render_card('gcr_section_log', 'Registros', 'Guarda pedido, cliente e URL de cada vez que o convite é gerado (ou o motivo de não ter sido). Contém dados pessoais dos clientes.');
 				gcr_render_card('gcr_section_display', 'Exibição', 'Define onde, como e para quais pedidos o convite é mostrado.');
 				?>
 				<div class="gcr-savebar"><?php submit_button('Salvar configurações'); ?></div>
 			</form>
+		<?php elseif ($tab === 'logs'): ?>
+			<?php gcr_render_log_tab(); ?>
 		<?php else: ?>
 			<?php
 			$run = function_exists('wc_get_order') && isset($_GET['test']) && $_GET['test'] == '1' && isset($_GET['gcr_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['gcr_nonce'])), 'gcr_diag');

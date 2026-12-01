@@ -49,6 +49,7 @@ function gcr_add_optin_code($order_id) {
 				if ($expected !== '' && strpos($current_url, $expected) !== false) { $matched = true; break; }
 			}
 			if (!$matched) {
+				gcr_log_event($order, 'skipped', 'URL não corresponde ao gateway ' . $payment_method, array('delivery_date' => $delivery_date));
 				if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: URL atual não corresponde à configurada para o gateway ' . esc_html($payment_method) . ' -->'; }
 				return;
 			}
@@ -58,6 +59,7 @@ function gcr_add_optin_code($order_id) {
 	// Somente quando concluído
 	$only_completed = isset($options['only_completed']) ? $options['only_completed'] : '0';
 	if ($only_completed === '1' && !in_array($order->get_status(), apply_filters('gcr_allowed_statuses', array('completed', 'processing')), true)) {
+		gcr_log_event($order, 'skipped', 'Status do pedido não permitido: ' . $order->get_status(), array('delivery_date' => $delivery_date));
 		if ($debug_mode == '1') { echo '<!-- Google Customer Reviews: pedido com status não permitido (status: ' . esc_html($order->get_status()) . ') -->'; }
 		return;
 	}
@@ -66,6 +68,8 @@ function gcr_add_optin_code($order_id) {
 	if (isset($options['include_products']) && $options['include_products'] === '1') {
 		foreach (gcr_get_order_gtins($order) as $gtin) { $products[] = array('gtin' => (string) $gtin); }
 	}
+
+	gcr_log_event($order, 'rendered', '', array('delivery_date' => $delivery_date, 'products' => count($products)));
 
 	?>
 	<?php if ($language !== ''): ?>

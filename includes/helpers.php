@@ -22,6 +22,8 @@ function gcr_sanitize_options($input) {
 	$sanitized['payment_urls'] = isset($input['payment_urls']) ? sanitize_textarea_field($input['payment_urls']) : '';
 	$sanitized['include_products'] = (isset($input['include_products']) && $input['include_products'] == '1') ? '1' : '0';
 	$sanitized['gtin_meta_key'] = isset($input['gtin_meta_key']) ? preg_replace('/[^a-zA-Z0-9_\-]/', '', sanitize_text_field($input['gtin_meta_key'])) : '';
+	$sanitized['log_enabled'] = (isset($input['log_enabled']) && $input['log_enabled'] == '1') ? '1' : '0';
+	$sanitized['log_days'] = isset($input['log_days']) ? min(3650, absint($input['log_days'])) : 90;
 	$sanitized['only_completed'] = (isset($input['only_completed']) && $input['only_completed'] == '1') ? '1' : '0';
 	return $sanitized;
 }
