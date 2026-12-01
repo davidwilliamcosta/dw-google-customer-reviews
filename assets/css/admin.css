@@ -1,4 +1,4 @@
-/* DW Google Customer Reviews — painel no padrão visual WooFlow */
+/* WooFlow Google Customer Reviews — painel no padrão visual WooFlow */
 .gcr-wrap { max-width: 1100px; }
 .gcr-brand { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; padding:14px 0 0; }
 .gcr-brand-main { display:flex; flex-direction:column; gap:3px; min-width:0; }

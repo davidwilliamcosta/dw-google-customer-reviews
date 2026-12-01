@@ -348,7 +348,7 @@ function gcr_options_page() {
 		<?php settings_errors(); ?>
 		<div class="gcr-brand">
 			<div class="gcr-brand-main">
-				<strong>DW Google Customer Reviews</strong>
+				<strong>WooFlow Google Customer Reviews</strong>
 				<span class="gcr-brand-description">Convite de avaliação do Google Customer Reviews na finalização da compra.</span>
 			</div>
 			<?php if ($version): ?><span class="gcr-brand-version">v<?php echo esc_html($version); ?></span><?php endif; ?>

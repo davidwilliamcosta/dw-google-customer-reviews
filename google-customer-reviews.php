@@ -1,6 +1,6 @@
 <?php
 /**
- * Plugin Name: DW Google Customer Reviews
+ * Plugin Name: WooFlow Google Customer Reviews
  * Description: Integração do programa Google Customer Reviews com WooCommerce, incluindo painel de configurações e opções de estilo/posicionamento.
  * Version: 0.1.0
  * Author: David William da Costa
