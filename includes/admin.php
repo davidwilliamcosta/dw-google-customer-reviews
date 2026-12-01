@@ -59,7 +59,7 @@ function gcr_hide_foreign_notices() {
 add_action('admin_enqueue_scripts', 'gcr_admin_assets');
 function gcr_admin_assets($hook) {
 	if ($hook !== 'settings_page_google-customer-reviews') { return; }
-	wp_enqueue_style('gcr-admin', DW_GCR_URL . 'assets/css/admin.css', array(), '0.1.0');
+	wp_enqueue_style('gcr-admin', DW_GCR_URL . 'assets/css/admin.css', array(), DW_GCR_VERSION);
 }
 
 function gcr_merchant_id_render() {
