@@ -18,18 +18,33 @@ add_action('admin_init', 'gcr_settings_init');
 function gcr_settings_init() {
 	register_setting('gcr_settings', 'gcr_options', 'gcr_sanitize_options');
 
-	add_settings_section('gcr_section','Configurações do Google Customer Reviews','gcr_settings_section_callback','gcr_settings');
+	add_settings_section('gcr_section_general','','__return_false','gcr_settings');
+	add_settings_section('gcr_section_delivery','','__return_false','gcr_settings');
+	add_settings_section('gcr_section_products','','__return_false','gcr_settings');
+	add_settings_section('gcr_section_display','','__return_false','gcr_settings');
 
-	add_settings_field('gcr_merchant_id','Merchant ID','gcr_merchant_id_render','gcr_settings','gcr_section');
-	add_settings_field('gcr_enabled','Ativar módulo','gcr_enabled_render','gcr_settings','gcr_section');
-	add_settings_field('gcr_delivery_days','Dias para entrega padrão','gcr_delivery_days_render','gcr_settings','gcr_section');
-	add_settings_field('gcr_opt_in_style','Estilo do opt-in','gcr_opt_in_style_render','gcr_settings','gcr_section');
-	add_settings_field('gcr_language','Idioma do popup','gcr_language_render','gcr_settings','gcr_section');
-	add_settings_field('gcr_shipping_methods','Dias por método de envio','gcr_shipping_methods_render','gcr_settings','gcr_section');
-	add_settings_field('gcr_debug_mode','Modo Debug','gcr_debug_mode_render','gcr_settings','gcr_section');
-	add_settings_field('gcr_position','Posição do código','gcr_position_render','gcr_settings','gcr_section');
-	add_settings_field('gcr_payment_urls','URLs por meio de pagamento','gcr_payment_urls_render','gcr_settings','gcr_section');
-	add_settings_field('gcr_only_completed','Exibir apenas pedidos concluídos','gcr_only_completed_render','gcr_settings','gcr_section');
+	add_settings_field('gcr_enabled','Ativar módulo','gcr_enabled_render','gcr_settings','gcr_section_general');
+	add_settings_field('gcr_merchant_id','Merchant ID','gcr_merchant_id_render','gcr_settings','gcr_section_general');
+	add_settings_field('gcr_language','Idioma do popup','gcr_language_render','gcr_settings','gcr_section_general');
+	add_settings_field('gcr_debug_mode','Modo Debug','gcr_debug_mode_render','gcr_settings','gcr_section_general');
+
+	add_settings_field('gcr_delivery_days','Dias para entrega padrão','gcr_delivery_days_render','gcr_settings','gcr_section_delivery');
+	add_settings_field('gcr_shipping_methods','Dias por método de envio','gcr_shipping_methods_render','gcr_settings','gcr_section_delivery');
+
+	add_settings_field('gcr_include_products','Avaliação de produtos','gcr_include_products_render','gcr_settings','gcr_section_products');
+	add_settings_field('gcr_gtin_meta_key','Meta key do GTIN (opcional)','gcr_gtin_meta_key_render','gcr_settings','gcr_section_products');
+
+	add_settings_field('gcr_opt_in_style','Estilo do opt-in','gcr_opt_in_style_render','gcr_settings','gcr_section_display');
+	add_settings_field('gcr_position','Posição do código','gcr_position_render','gcr_settings','gcr_section_display');
+	add_settings_field('gcr_payment_urls','URLs por meio de pagamento','gcr_payment_urls_render','gcr_settings','gcr_section_display');
+	add_settings_field('gcr_only_completed','Exibir apenas pedidos concluídos','gcr_only_completed_render','gcr_settings','gcr_section_display');
+}
+
+// CSS do painel (somente na página do plugin)
+add_action('admin_enqueue_scripts', 'gcr_admin_assets');
+function gcr_admin_assets($hook) {
+	if ($hook !== 'settings_page_google-customer-reviews') { return; }
+	wp_enqueue_style('gcr-admin', DW_GCR_URL . 'assets/css/admin.css', array(), '0.1.0');
 }
 
 function gcr_merchant_id_render() {
@@ -136,7 +151,7 @@ function gcr_payment_urls_render() {
 		$gateways = WC()->payment_gateways() ? WC()->payment_gateways->get_available_payment_gateways() : array();
 		if (!empty($gateways)) {
 			echo '<h4>Gateways de pagamento ativos detectados</h4>';
-			echo '<table class="widefat" style="max-width:700px">';
+			echo '<table class="widefat striped gcr-gateways">';
 			echo '<thead><tr><th style="width:220px">ID (gateway_id)</th><th>Título</th></tr></thead><tbody>';
 			foreach ($gateways as $gateway) {
 				$gid = isset($gateway->id) ? $gateway->id : '';
@@ -161,94 +176,147 @@ function gcr_only_completed_render() {
 	<?php
 }
 
+function gcr_include_products_render() {
+	$options = get_option('gcr_options');
+	$on = isset($options['include_products']) ? $options['include_products'] : '0';
+	?>
+	<input type='checkbox' name='gcr_options[include_products]' value='1' <?php checked($on, '1'); ?>>
+	<label>Incluir os produtos do pedido (GTIN) na pesquisa</label>
+	<p class="description">Requer o programa de avaliações de produtos ativo no Google Merchant Center e GTIN cadastrado nos produtos (campo nativo "GTIN, UPC, EAN ou ISBN" do WooCommerce). Produtos sem GTIN são ignorados.</p>
+	<?php
+}
+
+function gcr_gtin_meta_key_render() {
+	$options = get_option('gcr_options');
+	$key = isset($options['gtin_meta_key']) ? $options['gtin_meta_key'] : '';
+	?>
+	<input type='text' name='gcr_options[gtin_meta_key]' value='<?php echo esc_attr($key); ?>' placeholder='_gtin' class='regular-text'>
+	<p class="description">Use apenas se o seu GTIN estiver em um campo personalizado (meta key). Em branco, usa o campo nativo do WooCommerce.</p>
+	<?php
+}
+
 function gcr_settings_section_callback() {
 	echo '<p>Configure as opções do Google Customer Reviews para sua loja WooCommerce.</p>';
 	echo '<p>Para obter seu Merchant ID, acesse o <a href="https://merchants.google.com/" target="_blank">Google Merchant Center</a>.</p>';
 }
 
+
+// Renderiza os campos de uma seção dentro de um card
+function gcr_render_card($section_id, $title, $desc = '') {
+	echo '<div class="gcr-card"><h2>' . esc_html($title) . '</h2>';
+	if ($desc !== '') { echo '<p class="gcr-card-desc">' . wp_kses_post($desc) . '</p>'; }
+	echo '<table class="form-table" role="presentation">';
+	do_settings_fields('gcr_settings', $section_id);
+	echo '</table></div>';
+}
+
 // Página de opções
 function gcr_options_page() {
+	if (!current_user_can('manage_options')) { return; }
+	$tab = (isset($_GET['tab']) && $_GET['tab'] === 'diagnostic') ? 'diagnostic' : 'settings';
+	$base = admin_url('options-general.php?page=google-customer-reviews');
+	$options = get_option('gcr_options');
+	$merchant_id = isset($options['merchant_id']) ? $options['merchant_id'] : '';
+	$enabled = isset($options['enabled']) ? $options['enabled'] : '0';
+	$plugin_data = function_exists('get_plugin_data') ? get_plugin_data(DW_GCR_PATH . 'google-customer-reviews.php', false, false) : array();
+	$version = !empty($plugin_data['Version']) ? $plugin_data['Version'] : '';
 	?>
-	<div class="wrap">
-		<h1>Google Customer Reviews - Configurações</h1>
-		<form action='options.php' method='post'>
+	<div class="wrap gcr-wrap">
+		<h1 class="screen-reader-text">Google Customer Reviews</h1>
+		<?php settings_errors(); ?>
+		<div class="gcr-brand">
+			<div class="gcr-brand-main">
+				<strong>DW Google Customer Reviews</strong>
+				<span class="gcr-brand-description">Convite de avaliação do Google Customer Reviews na finalização da compra.</span>
+			</div>
+			<?php if ($version): ?><span class="gcr-brand-version">v<?php echo esc_html($version); ?></span><?php endif; ?>
+		</div>
+		<nav class="gcr-mainnav">
+			<a class="gcr-navitem <?php echo $tab === 'settings' ? 'is-active' : ''; ?>" href="<?php echo esc_url($base); ?>">Configurações</a>
+			<a class="gcr-navitem <?php echo $tab === 'diagnostic' ? 'is-active' : ''; ?>" href="<?php echo esc_url($base . '&tab=diagnostic'); ?>">Diagnóstico</a>
+		</nav>
+
+		<?php if ($tab === 'settings'): ?>
+			<div class="gcr-card">
+				<div class="gcr-status">
+					<?php if ($enabled == '1' && !empty($merchant_id)): ?>
+						<span class="gcr-status-icon is-ok">✓</span>
+						<div><div class="gcr-status-title">Integração ativa e configurada</div><div class="gcr-status-sub">Merchant ID: <?php echo esc_html($merchant_id); ?></div></div>
+					<?php elseif ($enabled == '1'): ?>
+						<span class="gcr-status-icon is-warn">!</span>
+						<div><div class="gcr-status-title">Falta configurar o Merchant ID</div><div class="gcr-status-sub">A integração está ativada, mas não será exibida sem o Merchant ID.</div></div>
+					<?php else: ?>
+						<span class="gcr-status-icon is-off">○</span>
+						<div><div class="gcr-status-title">Integração desativada</div><div class="gcr-status-sub">Ative o módulo e informe o Merchant ID para começar.</div></div>
+					<?php endif; ?>
+				</div>
+			</div>
+			<form action="options.php" method="post">
+				<?php settings_fields('gcr_settings'); ?>
+				<?php
+				gcr_render_card('gcr_section_general', 'Geral', 'Para obter seu Merchant ID, acesse o <a href="https://merchants.google.com/" target="_blank" rel="noopener">Google Merchant Center</a>.');
+				gcr_render_card('gcr_section_delivery', 'Entrega', 'Usada para calcular a data estimada de entrega enviada ao Google.');
+				gcr_render_card('gcr_section_products', 'Avaliação de produtos', 'Além da loja, o cliente também pode avaliar os produtos comprados.');
+				gcr_render_card('gcr_section_display', 'Exibição', 'Define onde, como e para quais pedidos o convite é mostrado.');
+				?>
+				<div class="gcr-savebar"><?php submit_button('Salvar configurações'); ?></div>
+			</form>
+		<?php else: ?>
 			<?php
-			settings_fields('gcr_settings');
-			do_settings_sections('gcr_settings');
-			submit_button();
+			$run = function_exists('wc_get_order') && isset($_GET['test']) && $_GET['test'] == '1' && isset($_GET['gcr_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['gcr_nonce'])), 'gcr_diag');
 			?>
-		</form>
-		<hr>
-		<h2>Status da Integração</h2>
-		<?php
-		$options = get_option('gcr_options');
-		$merchant_id = isset($options['merchant_id']) ? $options['merchant_id'] : '';
-		$enabled = isset($options['enabled']) ? $options['enabled'] : '0';
-		if ($enabled == '1' && !empty($merchant_id)) {
-			echo '<p style="color: green; font-weight: bold;">✓ Integração ativa e configurada</p>';
-			echo '<p><strong>Merchant ID configurado:</strong> ' . esc_html($merchant_id) . '</p>';
-		} elseif ($enabled == '1' && empty($merchant_id)) {
-			echo '<p style="color: orange; font-weight: bold;">⚠ Integração ativada mas falta configurar o Merchant ID</p>';
-		} else {
-			echo '<p style="color: gray;">○ Integração desativada</p>';
-		}
-		?>
-		<h3>Como testar:</h3>
-		<ol>
-			<li>Certifique-se de que a integração está ativada e o Merchant ID está preenchido</li>
-			<li>Ative o "Modo Debug" temporariamente</li>
-			<li>Faça um pedido de teste em sua loja</li>
-			<li>Acesse a página de confirmação do pedido</li>
-			<li>Abra o Console do navegador (F12 → Console) para ver as mensagens de debug</li>
-			<li>Você deverá ver o pop-up do Google solicitando permissão para enviar pesquisa</li>
-		</ol>
-		<h3>Diagnóstico rápido:</h3>
-		<p>
-			<?php $diag_url = wp_nonce_url(admin_url('options-general.php?page=google-customer-reviews&test=1'), 'gcr_diag', 'gcr_nonce'); ?>
-			<a href="<?php echo esc_url($diag_url); ?>" class="button">Executar teste de diagnóstico</a>
-		</p>
-		<form method="get" action="<?php echo esc_url(admin_url('options-general.php')); ?>" style="margin-top:8px">
-			<input type="hidden" name="page" value="google-customer-reviews">
-			<input type="hidden" name="test" value="1">
-			<?php wp_nonce_field('gcr_diag', 'gcr_nonce'); ?>
-			<label for="gcr_test_order"><strong>Testar com pedido ID:</strong></label>
-			<input type="number" id="gcr_test_order" name="gcr_test_order" min="1" style="width:120px" />
-			<button class="button">Executar</button>
-		</form>
-		<?php
-		if (current_user_can('manage_options') && function_exists('wc_get_order') && isset($_GET['test']) && $_GET['test'] == '1' && isset($_GET['gcr_nonce']) && wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['gcr_nonce'])), 'gcr_diag')) {
-			echo '<div class="notice notice-info"><p><strong>Resultado do diagnóstico:</strong></p>';
-			echo '<ul>';
-			echo '<li>WooCommerce ativo: ' . (class_exists('WooCommerce') ? '✓ Sim' : '✗ Não') . '</li>';
-			echo '<li>Integração ativada: ' . ($enabled == '1' ? '✓ Sim' : '✗ Não') . '</li>';
-			echo '<li>Merchant ID configurado: ' . (!empty($merchant_id) ? '✓ Sim (' . esc_html($merchant_id) . ')' : '✗ Não') . '</li>';
-			$orders = array();
-			$test_order_id = isset($_GET['gcr_test_order']) ? absint(wp_unslash($_GET['gcr_test_order'])) : 0;
-			if ($test_order_id > 0) {
-				$maybe = wc_get_order($test_order_id);
-				if ($maybe) { $orders = array($maybe); }
-			}
-			if (empty($orders)) {
-				$orders = wc_get_orders(array('limit' => 1, 'orderby' => 'date', 'order' => 'DESC'));
-			}
-			if (!empty($orders)) {
-				$last_order = $orders[0];
-				echo '<li>Último pedido: #' . esc_html($last_order->get_order_number()) . ' (ID: ' . intval($last_order->get_id()) . ')</li>';
-				echo '<li>Email: ' . esc_html($last_order->get_billing_email()) . '</li>';
-				echo '<li>País: ' . esc_html($last_order->get_billing_country()) . '</li>';
-				$test_url = $last_order->get_checkout_order_received_url();
-				echo '<li><a href="' . esc_url($test_url) . '" target="_blank">Abrir página de confirmação deste pedido</a></li>';
-			} else {
-				echo '<li>Nenhum pedido encontrado</li>';
-			}
-			echo '</ul></div>';
-		}
-		?>
+			<div class="gcr-card">
+				<h2>Como testar</h2>
+				<ol class="gcr-steps">
+					<li>Certifique-se de que a integração está ativada e o Merchant ID preenchido</li>
+					<li>Ative o "Modo Debug" temporariamente</li>
+					<li>Faça um pedido de teste e acesse a página de confirmação</li>
+					<li>Abra o Console do navegador (F12 → Console) para ver as mensagens</li>
+					<li>Você deverá ver o pop-up do Google solicitando permissão para enviar a pesquisa</li>
+				</ol>
+			</div>
+			<div class="gcr-card">
+				<h2>Diagnóstico rápido</h2>
+				<form method="get" action="<?php echo esc_url(admin_url('options-general.php')); ?>" class="gcr-inline-form">
+					<input type="hidden" name="page" value="google-customer-reviews">
+					<input type="hidden" name="tab" value="diagnostic">
+					<input type="hidden" name="test" value="1">
+					<?php wp_nonce_field('gcr_diag', 'gcr_nonce', false); ?>
+					<label for="gcr_test_order"><strong>Testar com pedido ID:</strong></label>
+					<input type="number" id="gcr_test_order" name="gcr_test_order" min="1" style="width:140px" placeholder="último pedido">
+					<button class="button button-primary">Executar teste</button>
+				</form>
+				<?php if ($run):
+					$yes = '<span class="gcr-badge is-ok">Sim</span>';
+					$no = '<span class="gcr-badge is-bad">Não</span>';
+					$orders = array();
+					$test_order_id = isset($_GET['gcr_test_order']) ? absint(wp_unslash($_GET['gcr_test_order'])) : 0;
+					if ($test_order_id > 0) {
+						$maybe = wc_get_order($test_order_id);
+						if ($maybe) { $orders = array($maybe); }
+					}
+					if (empty($orders)) { $orders = wc_get_orders(array('limit' => 1, 'orderby' => 'date', 'order' => 'DESC')); }
+					?>
+					<ul class="gcr-check-list">
+						<li><span>WooCommerce ativo</span><?php echo class_exists('WooCommerce') ? $yes : $no; ?></li>
+						<li><span>Integração ativada</span><?php echo $enabled == '1' ? $yes : $no; ?></li>
+						<li><span>Merchant ID configurado</span><span><?php echo !empty($merchant_id) ? $yes . ' ' . esc_html($merchant_id) : $no; ?></span></li>
+						<?php if (!empty($orders)): $o = $orders[0]; ?>
+							<li><span>Pedido testado</span><span>#<?php echo esc_html($o->get_order_number()); ?> (ID <?php echo intval($o->get_id()); ?>)</span></li>
+							<li><span>E-mail</span><span><?php echo esc_html($o->get_billing_email()); ?></span></li>
+							<li><span>País de entrega</span><span><?php echo esc_html($o->get_shipping_country() ? $o->get_shipping_country() : $o->get_billing_country()); ?></span></li>
+							<li><span>Data estimada de entrega</span><span><?php echo esc_html(gcr_calculate_delivery_date($o)); ?></span></li>
+							<?php $gt = gcr_get_order_gtins($o); $total_items = count($o->get_items()); ?>
+							<li><span>Produtos com GTIN válido</span><span><?php echo intval(count($gt)); ?> de <?php echo intval($total_items); ?> itens<?php echo !empty($gt) ? ' (' . esc_html(implode(', ', $gt)) . ')' : ''; ?></span></li>
+							<li><span>Página de confirmação</span><a href="<?php echo esc_url($o->get_checkout_order_received_url()); ?>" target="_blank" rel="noopener">Abrir</a></li>
+						<?php else: ?>
+							<li><span>Nenhum pedido encontrado</span></li>
+						<?php endif; ?>
+					</ul>
+				<?php endif; ?>
+			</div>
+		<?php endif; ?>
 	</div>
-	<style>
-		.wrap ul { list-style: disc; margin-left: 20px; }
-		.wrap ul li { margin: 5px 0; }
-	</style>
 	<?php
 }
 

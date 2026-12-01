@@ -62,6 +62,11 @@ function gcr_add_optin_code($order_id) {
 		return;
 	}
 
+	$products = array();
+	if (isset($options['include_products']) && $options['include_products'] === '1') {
+		foreach (gcr_get_order_gtins($order) as $gtin) { $products[] = array('gtin' => (string) $gtin); }
+	}
+
 	?>
 	<?php if ($language !== ''): ?>
 	<script>
@@ -82,7 +87,9 @@ function gcr_add_optin_code($order_id) {
 						"email": "<?php echo esc_js($email); ?>",
 						"delivery_country": "<?php echo esc_js($country); ?>",
 						"estimated_delivery_date": "<?php echo esc_js($delivery_date); ?>",
-						"opt_in_style": "OPT_IN_STYLE_<?php echo esc_js($opt_in_style); ?>"
+						"opt_in_style": "OPT_IN_STYLE_<?php echo esc_js($opt_in_style); ?>"<?php if (!empty($products)): ?>,
+						"products": <?php echo wp_json_encode($products); ?>
+<?php endif; ?>
 					});
 					<?php if ($debug_mode == '1'): ?>
 					console.log('Widget renderizado com sucesso!');

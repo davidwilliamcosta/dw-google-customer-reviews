@@ -20,6 +20,8 @@ function gcr_sanitize_options($input) {
 	$lang = preg_replace('/[^a-zA-Z\-_]/', '', $lang);
 	$sanitized['language'] = $lang;
 	$sanitized['payment_urls'] = isset($input['payment_urls']) ? sanitize_textarea_field($input['payment_urls']) : '';
+	$sanitized['include_products'] = (isset($input['include_products']) && $input['include_products'] == '1') ? '1' : '0';
+	$sanitized['gtin_meta_key'] = isset($input['gtin_meta_key']) ? preg_replace('/[^a-zA-Z0-9_\-]/', '', sanitize_text_field($input['gtin_meta_key'])) : '';
 	$sanitized['only_completed'] = (isset($input['only_completed']) && $input['only_completed'] == '1') ? '1' : '0';
 	return $sanitized;
 }
@@ -72,4 +74,31 @@ function gcr_calculate_delivery_date($order) {
 	$base_ts = $order_date ? $order_date->getTimestamp() : current_time('timestamp', true);
 	$base_ts = max($base_ts, current_time('timestamp', true));
 	return wp_date('Y-m-d', $base_ts + ((int) $days * DAY_IN_SECONDS));
+}
+
+// GTINs (únicos) dos produtos do pedido, para a avaliação de produtos
+function gcr_get_order_gtins($order) {
+	$options = get_option('gcr_options');
+	$meta_key = isset($options['gtin_meta_key']) ? $options['gtin_meta_key'] : '';
+	$gtins = array();
+	foreach ($order->get_items() as $item) {
+		if (!is_callable(array($item, 'get_product'))) { continue; }
+		$product = $item->get_product();
+		if (!$product) { continue; }
+		$gtin = '';
+		if ($meta_key !== '') {
+			$gtin = $product->get_meta($meta_key);
+			if (empty($gtin) && $product->get_parent_id()) { $gtin = get_post_meta($product->get_parent_id(), $meta_key, true); }
+		}
+		if (empty($gtin) && method_exists($product, 'get_global_unique_id')) {
+			$gtin = $product->get_global_unique_id();
+			if (empty($gtin) && $product->get_parent_id()) {
+				$parent = wc_get_product($product->get_parent_id());
+				if ($parent) { $gtin = $parent->get_global_unique_id(); }
+			}
+		}
+		$gtin = preg_replace('/\D/', '', (string) $gtin);
+		if ($gtin !== '' && strlen($gtin) >= 8 && strlen($gtin) <= 14) { $gtins[$gtin] = true; }
+	}
+	return array_keys($gtins);
 }
