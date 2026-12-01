@@ -35,6 +35,7 @@ function gcr_settings_init() {
 	add_settings_field('gcr_gtin_meta_key','Meta key do GTIN (opcional)','gcr_gtin_meta_key_render','gcr_settings','gcr_section_products');
 
 	add_settings_field('gcr_opt_in_style','Estilo do opt-in','gcr_opt_in_style_render','gcr_settings','gcr_section_display');
+	add_settings_field('gcr_delay','Atraso para exibir o popup','gcr_delay_render','gcr_settings','gcr_section_display');
 	add_settings_field('gcr_position','Posição do código','gcr_position_render','gcr_settings','gcr_section_display');
 	add_settings_field('gcr_payment_urls','URLs por meio de pagamento','gcr_payment_urls_render','gcr_settings','gcr_section_display');
 	add_settings_section('gcr_section_log','','__return_false','gcr_settings');
@@ -135,6 +136,15 @@ function gcr_debug_mode_render() {
 	<input type='checkbox' name='gcr_options[debug_mode]' value='1' <?php checked($debug, '1'); ?>>
 	<label>Ativar modo debug (mostra informações no console do navegador)</label>
 	<p class="description">Use para diagnosticar problemas. Desative em produção.</p>
+	<?php
+}
+
+function gcr_delay_render() {
+	$options = get_option('gcr_options');
+	$delay = isset($options['delay_seconds']) ? (int) $options['delay_seconds'] : 7;
+	?>
+	<input type='number' name='gcr_options[delay_seconds]' value='<?php echo esc_attr($delay); ?>' min='0' max='60'> segundos
+	<p class="description">Tempo de espera antes de abrir o popup, para o cliente ler a página de agradecimento. Use 0 para abrir na hora. O link de convite manual abre sem atraso.</p>
 	<?php
 }
 

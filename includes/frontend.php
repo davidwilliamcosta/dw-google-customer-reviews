@@ -73,6 +73,7 @@ function gcr_add_optin_code($order_id, $force = false) {
 		foreach (gcr_get_order_gtins($order) as $gtin) { $products[] = array('gtin' => (string) $gtin); }
 	}
 
+	$delay = $force ? 0 : (isset($options['delay_seconds']) ? min(60, absint($options['delay_seconds'])) : 7);
 	$log_id = gcr_log_event($order, 'rendered', '', array('delivery_date' => $delivery_date, 'products' => count($products), 'position' => $force ? 'invite' : ''));
 
 	?>
@@ -84,9 +85,12 @@ function gcr_add_optin_code($order_id, $force = false) {
 	<?php endif; ?>
 	<script>
 		window.renderOptIn = function() {
+			if (window.__gcrOptInScheduled) { return; }
+			window.__gcrOptInScheduled = true;
 			<?php if ($debug_mode == '1'): ?>
-			console.log('Google API carregada, iniciando surveyoptin...');
+			console.log('Google API carregada, popup em <?php echo (int) $delay; ?> s...');
 			<?php endif; ?>
+			window.setTimeout(function() {
 			window.gapi.load('surveyoptin', function() {
 				try {
 					window.gapi.surveyoptin.render({
@@ -108,6 +112,7 @@ function gcr_add_optin_code($order_id, $force = false) {
 					<?php endif; ?>
 				}
 			});
+			}, <?php echo (int) $delay * 1000; ?>);
 		};
 		if (window.gapi) { window.renderOptIn(); }
 	</script>
@@ -117,7 +122,7 @@ function gcr_add_optin_code($order_id, $force = false) {
 		// Verifica se o popup do Google apareceu e informa o servidor (registro de exibições)
 		(function() {
 			var cfg = { url: <?php echo wp_json_encode(admin_url('admin-ajax.php')); ?>, id: <?php echo (int) $log_id; ?>, token: <?php echo wp_json_encode(gcr_log_token($log_id)); ?> };
-			var done = false, tries = 0;
+			var done = false, tries = 0, extra = <?php echo (int) $delay * 2; ?>;
 			var base = Array.prototype.slice.call(document.getElementsByTagName('iframe'));
 			function isVisible(el) {
 				var r = el.getBoundingClientRect(), cs = window.getComputedStyle(el);
@@ -156,7 +161,7 @@ function gcr_add_optin_code($order_id, $force = false) {
 			var timer = setInterval(function() {
 				tries++;
 				var res = inspect();
-				if (!done && (res.status === 'shown' || tries >= 20)) {
+				if (!done && (res.status === 'shown' || tries >= 20 + extra)) {
 					done = true;
 					post(res.status, res.url);
 					if (res.status === 'shown') { shownEl = res.el; }
@@ -164,7 +169,7 @@ function gcr_add_optin_code($order_id, $force = false) {
 				if (done) {
 					// Popup fechado (o Google não informa se foi "Sim" ou "Não")
 					if (shownEl && !closed && (!document.contains(shownEl) || !isVisible(shownEl))) { closed = true; post('closed', ''); clearInterval(timer); }
-					else if (!shownEl || tries > 1200) { clearInterval(timer); }
+					else if (!shownEl || tries > 1200 + extra) { clearInterval(timer); }
 				}
 			}, 500);
 		})();

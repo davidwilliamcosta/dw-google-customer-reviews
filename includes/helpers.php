@@ -24,6 +24,7 @@ function gcr_sanitize_options($input) {
 	$sanitized['gtin_meta_key'] = isset($input['gtin_meta_key']) ? preg_replace('/[^a-zA-Z0-9_\-]/', '', sanitize_text_field($input['gtin_meta_key'])) : '';
 	$sanitized['log_enabled'] = (isset($input['log_enabled']) && $input['log_enabled'] == '1') ? '1' : '0';
 	$sanitized['log_days'] = isset($input['log_days']) ? min(3650, absint($input['log_days'])) : 90;
+	$sanitized['delay_seconds'] = isset($input['delay_seconds']) ? min(60, absint($input['delay_seconds'])) : 7;
 	$sanitized['only_completed'] = (isset($input['only_completed']) && $input['only_completed'] == '1') ? '1' : '0';
 	return $sanitized;
 }
