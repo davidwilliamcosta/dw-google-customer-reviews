@@ -82,12 +82,12 @@ function gcr_add_optin_code($order_id) {
 			window.gapi.load('surveyoptin', function() {
 				try {
 					window.gapi.surveyoptin.render({
-						"merchant_id": <?php echo json_encode($merchant_id); ?>,
+						"merchant_id": <?php echo ctype_digit((string) $merchant_id) ? (string) $merchant_id : wp_json_encode($merchant_id); ?>,
 						"order_id": "<?php echo esc_js($order_number); ?>",
 						"email": "<?php echo esc_js($email); ?>",
 						"delivery_country": "<?php echo esc_js($country); ?>",
-						"estimated_delivery_date": "<?php echo esc_js($delivery_date); ?>",
-						"opt_in_style": "OPT_IN_STYLE_<?php echo esc_js($opt_in_style); ?>"<?php if (!empty($products)): ?>,
+						"estimated_delivery_date": "<?php echo esc_js($delivery_date); ?>"<?php if ($opt_in_style !== 'CENTER_DIALOG'): ?>,
+						"opt_in_style": "OPT_IN_STYLE_<?php echo esc_js($opt_in_style); ?>"<?php endif; ?><?php if (!empty($products)): ?>,
 						"products": <?php echo wp_json_encode($products); ?>
 <?php endif; ?>
 					});
